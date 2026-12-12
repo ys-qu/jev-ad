@@ -53,6 +53,9 @@ def make_env(env_type: str, seed: int, traffic: str = "default"):
     """KoMA envs draw their scene from config["random_seed"], not from reset(seed=...).
     traffic: behaviour profile of the surrounding vehicles (JevAD.traffic.TRAFFIC)."""
     from JevAD.traffic import TRAFFIC
+    if env_type not in gym.registry:          # KoMA's highway_env registers its scenarios only through the entry
+        import highway_env                    # point of an installed highway-env package; without one, do it here
+        highway_env.register_highway_envs()
     env = gym.make(env_type, render_mode="rgb_array")
     u = env.unwrapped
     u.configure({**CONFIGS[env_type], "random_seed": seed, "other_vehicles_type": TRAFFIC[traffic]})
