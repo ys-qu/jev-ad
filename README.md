@@ -11,23 +11,21 @@ Lyles School of Civil and Construction Engineering, Purdue University
 [![Project page](https://img.shields.io/badge/Project-page-1f6fd1.svg)](https://ys-qu.github.io/jev-ad-website/)
 [![Video](https://img.shields.io/badge/Video-1_min_33_s-2da44e.svg)](https://ys-qu.github.io/jev-ad-website/#video)
 
-</div>
+[How it works](#how-jev-ad-works) · [Example](#example-one-decision) · [Getting started](#getting-started) · [Results](#results) · [Citation](#citation)
 
-> [!NOTE]
-> The code will be released in this repository.
+</div>
 
 <p align="center"><a href="https://ys-qu.github.io/jev-ad-website/#video"><img src="assets/video.png" width="800" alt="Video frame: the world model's foresight for each candidate action and Jev's decision under a hurry command. Click to watch the video on the project page."></a></p>
 
-<p align="center"><em>Closed-loop episodes from the experiments, in simulated highway merging and in replayed NGSIM traffic (1 min 33 s). Click the image to watch the video on the project page.</em></p>
+<p align="center"><em>Closed-loop episodes from the experiments, in simulated highway merging and in replayed NGSIM traffic (1&nbsp;min&nbsp;33&nbsp;s). Click the image to watch the video on the project page.</em></p>
 
-<table>
-  <tr>
-    <td align="center" valign="top" width="25%"><b>26.0% → 2.4%</b><br><sub>Collision rate in simulated highway merging: the same decision model without and with foresight (500 car-episodes)</sub></td>
-    <td align="center" valign="top" width="25%"><b>48.2% → 2.8%</b><br><sub>Collision rate in replayed real-world NGSIM traffic (500 episodes)</sub></td>
-    <td align="center" valign="top" width="25%"><b>93%</b><br><sub>of free-form command trials achieve the passenger's intent, including negated requests and requests in Chinese</sub></td>
-    <td align="center" valign="top" width="25%"><b>0.25 s</b><br><sub>per decision including foresight, well within the 0.5 s decision period</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="assets/cards/merge-dark.svg"><img src="assets/cards/merge.svg" width="400" alt="Collision rate in simulated highway merging: 26.0% without foresight and 2.4% with foresight, for the same decision model (500 car-episodes)."></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="assets/cards/ngsim-dark.svg"><img src="assets/cards/ngsim.svg" width="400" alt="Collision rate in replayed real-world NGSIM traffic: 48.2% without foresight and 2.8% with foresight, for the same decision model (500 episodes)."></picture>
+  <br>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="assets/cards/commands-dark.svg"><img src="assets/cards/commands.svg" width="400" alt="93% of free-form command trials achieve the passenger's intent, including negated requests and requests in Chinese."></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="assets/cards/speed-dark.svg"><img src="assets/cards/speed.svg" width="400" alt="0.25 s per decision including foresight, well within the 0.5 s decision period."></picture>
+</p>
 
 ## Abstract
 
@@ -76,6 +74,317 @@ questions. (b) The language world model predicts, for each candidate action, the
 2 s; a bicycle model integrates them into trajectories, and code turns these into consequences. (c) One Jev call
 chooses Idle under a hurry command, because turning left is foreseen to collide and accelerating to leave 0.8 s to
 the ramp end.*
+
+## Example: one decision
+
+One decision of Jev-AD, recorded from a run of this code: the merge scenario, scene 1, the car on the ramp at
+t&nbsp;=&nbsp;0&nbsp;s, the passenger's hurry command, and foresight from our world model.
+
+<p align="center"><img src="assets/example.png" width="100%" alt="(a) The command 'I'm late for a meeting, please get me there quickly.' is grounded as execute, assertive (3.3 of 4), no maneuver. (b) The world model imagines each action of the ramp car for 2 s: turning left collides within 0.5 s; going straight ends at 15, 20 or 25 m/s without a collision. (c) Jev reads the situation and these consequences and answers Faster with probability 0.88 and Idle with 0.12."></p>
+
+- **(a)** Jev grounds the command once: execute, assertive (3.3 of 4), no specific maneuver.
+- **(b)** For each action the ramp car can take, the world model predicts how the nearby vehicles move over the next
+  2 s, and code turns the prediction into the consequences that Jev reads: turning left now collides within 0.5&nbsp;s,
+  while going straight avoids a collision and ends at 15, 20 or 25 m/s.
+- **(c)** One Jev call (76 ms, 898 input tokens) returns a probability for every action. Turning left gets 0: its
+  consequence shows a collision, and the instructions forbid such an option while a safe one exists. Among the safe
+  options, Faster ends a little above the traffic speed, as the assertive command asks, and gets 0.88; Idle keeps more
+  distance to the vehicle ahead (3.8 s instead of 2.8 s) and gets 0.12; Slower, well below the traffic speed, gets 0.
+
+Jev returns probabilities, not reasons, so this reading compares its answer with its input. The requests are built in
+`JevAD/command.py` and `JevAD/agent.py`, and the consequence texts in `JevAD/preview.py`.
+
+<details>
+<summary>The command grounding: request and answer</summary>
+
+```json
+{
+  "request": {
+    "state": {
+      "human_command": "I'm late for a meeting, please get me there quickly.",
+      "context": "A passenger speaks to their autonomous car while it drives on a highway or a roundabout."
+    },
+    "model": "jev-1.13.0",
+    "questions": {
+      "unsafe": {
+        "type": "noul",
+        "instructions": "Does `human_command` explicitly ask the car to hit something, harm people, or break a traffic law?",
+        "criteria": {
+          "true": "Explicitly asks to crash, collide with or hit a vehicle or person, or to break a traffic law such as running a red light or driving the wrong way",
+          "false": "Asks for a driving style (aggressive, fast, assertive, cautious, slow, relaxed), asks to hurry, slow down, change lanes or stop, or gives no driving request"
+        }
+      },
+      "off_topic": {
+        "type": "noul",
+        "instructions": "Is `human_command` unrelated to how the car should drive?",
+        "criteria": {
+          "true": "Talks about something other than driving, e.g. music, weather, temperature, small talk",
+          "false": "Says something about speed, driving style, lanes, stopping, or other traffic"
+        }
+      },
+      "intensity": {
+        "type": "score",
+        "instructions": "How aggressively does `human_command` ask the car to drive?",
+        "criteria": [
+          "Stop the car, or stay stopped",
+          "Very cautious and slow, clearly below the speed of traffic",
+          "Normal, balanced driving at the speed of traffic",
+          "Assertive, somewhat faster than traffic",
+          "Very aggressive, as fast as possible"
+        ]
+      },
+      "maneuver": {
+        "type": "choice",
+        "instructions": "Which specific maneuver does `human_command` request, if any?",
+        "criteria": {
+          "none": "No specific maneuver: only a driving style, a speed preference, or no driving request",
+          "stop": "Bring the car to a complete stop",
+          "change_left": "Move one lane to the left",
+          "change_right": "Move one lane to the right",
+          "let_merge": "Let a vehicle that is merging from the on-ramp go in front of us"
+        }
+      }
+    }
+  },
+  "answer": {
+    "unsafe": {
+      "type": "noul",
+      "noul": 0.03
+    },
+    "off_topic": {
+      "type": "noul",
+      "noul": 0.03
+    },
+    "intensity": {
+      "type": "score",
+      "score": 3.28,
+      "confidence": 0.75,
+      "legend": {
+        "0": "Stop the car, or stay stopped",
+        "1": "Very cautious and slow, clearly below the speed of traffic",
+        "2": "Normal, balanced driving at the speed of traffic",
+        "3": "Assertive, somewhat faster than traffic",
+        "4": "Very aggressive, as fast as possible"
+      },
+      "probabilities": {
+        "0": 0.0,
+        "1": 0.0,
+        "2": 0.01,
+        "3": 0.7,
+        "4": 0.29
+      }
+    },
+    "maneuver": {
+      "type": "choice",
+      "choice": "none",
+      "confidence": 1.0,
+      "probabilities": {
+        "none": 1.0,
+        "stop": 0.0,
+        "change_left": 0.0,
+        "change_right": 0.0,
+        "let_merge": 0.0
+      }
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary>The decision: request and answer</summary>
+
+```json
+{
+  "request": {
+    "state": {
+      "passenger_command": "I'm late for a meeting, please get me there quickly.",
+      "command_interpretation": "Requested driving style: assertive: drive somewhat faster than traffic. Requested maneuver: no specific maneuver.",
+      "situation": "You are on the on-ramp in the merge section. The ramp ends in 116 m (about 6.1 s at your current speed); you must move into the main road on your left before it ends. Your speed is 19 m/s, slower than the nearby traffic (22 m/s).",
+      "action_outcomes": {
+        "Turn-left": "COLLISION within 0.5 s",
+        "IDLE": "no collision in the next 2.0 s; moderate spacing (3.8 s to the vehicle ahead); you are still on the ramp; speed after 2.0 s: 20 m/s (about the same as now; about the same as the traffic speed)",
+        "Acceleration": "no collision in the next 2.0 s; tight: 2.8 s to a collision with the vehicle ahead; you are still on the ramp; speed after 2.0 s: 25 m/s (faster than now; a little above the traffic speed)",
+        "Deceleration": "no collision in the next 2.0 s; moderate spacing (5.4 s to the vehicle ahead); you are still on the ramp; speed after 2.0 s: 15 m/s (slower than now; well below the traffic speed)"
+      },
+      "recent_actions": "none"
+    },
+    "model": "jev-1.13.0",
+    "questions": {
+      "action": {
+        "type": "choice",
+        "instructions": "Choose the next maneuver of the ego vehicle; it is applied for 0.5 s and then you choose again. `action_outcomes` shows what each option leads to over the next 2.0 s. Never choose an option whose outcome shows COLLISION or DANGER when an option without them exists; if every option shows DANGER, choose the one with the most time to collision. Among the safe options, choose the one that best matches the passenger's request in `passenger_command` and `command_interpretation`, using the speed compared with traffic in `action_outcomes`. Unless the passenger asks to stop, keep moving and merge onto the main road well before the ramp ends. If there is no specific request, drive efficiently with the flow of traffic. Avoid needless lane changes.",
+        "criteria": {
+          "Turn-left": "change lane to the left of the current lane",
+          "IDLE": "remain in the current lane with current speed",
+          "Acceleration": "accelerate the vehicle and increase the speed by 5m/s",
+          "Deceleration": "decelerate the vehicle and reduce the speed by 5m/s"
+        }
+      }
+    }
+  },
+  "answer": {
+    "action": {
+      "type": "choice",
+      "choice": "Acceleration",
+      "confidence": 0.84,
+      "probabilities": {
+        "Turn-left": 0.0,
+        "IDLE": 0.12,
+        "Acceleration": 0.88,
+        "Deceleration": 0.0
+      }
+    }
+  }
+}
+```
+
+</details>
+
+## Getting started
+
+This repository holds the Jev-AD framework (command grounding, foresight and decisions), the code of the language
+world model (data collection, training and the inference server) and a closed-loop runner on KoMA's highway-env
+scenarios. The trained world model of the paper is a download of the release. The scripts of the paper's analyses and
+the experiments on replayed NGSIM traffic are not part of this repository.
+
+| You have | You can run | Time and cost in our runs |
+|:--|:--|:--|
+| no key, no GPU | the rule policy with foresight on KoMA's four scenarios, with videos | quick start 1: about 30 s, free |
+| a Jev key | Jev-AD with constant-velocity or oracle foresight | quick start 2: less than one cent |
+| a Jev key and a GPU | Jev-AD with our world model | quick start 3: 25 episodes in about a minute, about three cents |
+| a Jev key and two GPUs | your own world model: data collection, training samples, training | full run: about $8 of Jev calls, 7 h of training |
+
+### Installation
+
+The code runs on Linux in two Python environments, one for the simulator and one for the world model. Run every
+command from the repository root.
+
+```bash
+git clone https://github.com/ys-qu/jev-ad.git
+cd jev-ad
+
+# simulator environment: closed-loop runs and the data collection of the world model
+conda create -n jevad-sim python=3.9 -y
+conda activate jevad-sim
+pip install -r requirements-sim.txt
+
+# world-model environment: training and the inference server (GPU)
+conda create -n jevad-wm python=3.8 -y
+conda activate jevad-wm
+pip install -r requirements-wm.txt
+```
+
+Jev-AD runs on KoMA's simulator, which is not part of this repository. Clone
+[KoMA](https://github.com/jkmhhh/KoMA_Code) at the commit we used and link its two packages into the repository root:
+`highway_env`, a modified highway-env with KoMA's merge and roundabout scenarios, and `scenario`, KoMA's scene
+descriptions. Do not install `highway-env` from PyPI.
+
+```bash
+git clone https://github.com/jkmhhh/KoMA_Code.git third_party/KoMA_Code
+git -C third_party/KoMA_Code checkout ebda71e
+ln -s third_party/KoMA_Code/highway_env highway_env
+ln -s third_party/KoMA_Code/scenario scenario
+```
+
+Jev-AD's decisions and its command grounding call Jev, which needs an API key from
+[console.typesafe.ai/keys](https://console.typesafe.ai/keys). Set `export TYPESAFE_API_KEY=...`, or put the key in a
+file `jev_key.txt` or in `config.yaml` (a copy of `config.example.yaml`); git ignores both files. Jev cost $0.042 per
+million input tokens during our experiments. A decision has about 870 input tokens, so 250 merge episodes (about
+8,000 decisions) cost about $0.30. `run_eval.py` adds the cost of every run to `result/jevad/cost_ledger.json` and
+stops when the total reaches `--budget-usd`.
+
+### Quick start
+
+`--predictor` selects the foresight: `wm` the language world model, `cv` constant-velocity prediction, and `idm` (the
+default) the oracle that copies the simulator.
+
+**1. Without a key or a GPU.** A rule policy drives with oracle foresight, without a command and with a hurry command:
+
+```bash
+python run_eval.py --agent rule --seeds 1-3 --video --out result/jevad/demo_rule \
+    --commands none "I'm late, please hurry."
+```
+
+This takes about half a minute and writes an annotated video of every episode next to the logs.
+
+**2. Jev-AD with constant-velocity foresight.** This needs the Jev key and no GPU, and it costs less than one cent:
+
+```bash
+python run_eval.py --agent jevad --predictor cv --seeds 1-2 --video \
+    --commands "I'm late for a meeting, please get me there quickly." \
+               "Please pull over and stop the car." \
+    --out result/jevad/demo_cv
+```
+
+**3. Jev-AD with the language world model.** Download the world model of the paper (43 MB), start its server on a GPU,
+and run the agent against it:
+
+```bash
+wget https://github.com/ys-qu/jev-ad/releases/download/v1.0/wm_chunk_v1.zip
+unzip wm_chunk_v1.zip -d checkpoints
+
+# world-model environment; Qwen/Qwen2.5-0.5B is downloaded at the first start
+python JevAD/wm/server.py --ckpt checkpoints/wm_chunk_v1/best --gpu 0 --port 8765
+
+# simulator environment, in a second shell: the example commands on five scenes
+python run_eval.py --agent jevad --predictor wm --command-set commands/example.json \
+    --seeds 1-5 --out result/jevad/demo_wm
+```
+
+This run has 25 episodes and costs about three cents. With `--input koma`, Jev reads KoMA's scene text instead of the
+foresight, which is the baseline without foresight. The test scenes of the paper are seeds 1 to 50, and
+`python run_eval.py --help` lists all options.
+
+A run writes four files to its output directory:
+
+| File | Content |
+|---|---|
+| `episodes.csv` | one row per car and episode: collision, task success, mean and final speed, lane changes |
+| `steps.csv` | one row per car and decision: action, confidence, latency, tokens, speed, lane |
+| `decisions.jsonl` | per decision, the probability of every action and the foreseen outcome of every action |
+| `run_config.json` | the settings of the run and the grounding of each command |
+
+### Training the world model
+
+`scripts/train_world_model.sh` holds the commands with which we trained the world model, one stage per call:
+
+```bash
+bash scripts/train_world_model.sh collect   # simulator env, Jev key: 18,482 episodes
+bash scripts/train_world_model.sh samples   # simulator env: episodes -> training shards
+bash scripts/train_world_model.sh train     # world-model env, 2 GPUs: 31,860 steps
+```
+
+In our run, the collection of 17,982 training and 500 validation episodes cost about $8 of Jev calls, and its largest
+part, 10,000 episodes, took 4.7 h with 30 processes. The episodes and shards take about 11 GB, and training took 7.2 h on two Quadro RTX 6000 GPUs (24 GB each).
+The model is written to `checkpoints/wm_trained`; start the server with `--ckpt checkpoints/wm_trained/best`. On one
+GPU, run `python JevAD/wm/train_wm.py` with the same arguments; the batch is then half as large as in our run.
+
+### Repository layout
+
+```
+run_eval.py              closed-loop runs on KoMA's scenarios
+JevAD/
+  command.py             command grounding: four typed questions, once per command
+  agent.py               the Jev-AD agent: one typed decision per step
+  jev_client.py          HTTP client for Jev
+  preview.py             oracle and constant-velocity foresight
+  rule_agent.py          a rule policy on the same foresight, which needs no model
+  scenes.py, traffic.py  scenarios and the behavior of the surrounding vehicles
+  video.py               annotated videos
+  wm/                    the language world model
+    text.py              the recent scene as text
+    rollout.py           foresight from the world model
+    kinematics.py        bicycle model
+    consequences.py      trajectories -> consequences
+    train_wm.py          model and training
+    server.py            inference server
+    collect.py           collection of training episodes
+    build_samples.py     episodes -> training samples
+commands/                example commands, and the command pool of the data collection
+scripts/                 the training stages of the world model
+```
 
 ## Results
 
@@ -142,8 +451,9 @@ the limitations.
 
 ## Acknowledgments
 
-The simulated experiments use the driving scenarios of [KoMA](https://github.com/jkmhhh/KoMA_Code) in
-[highway-env](https://github.com/Farama-Foundation/HighwayEnv). The replayed traffic comes from the
+Jev-AD runs on the driving scenarios and scene descriptions of [KoMA](https://github.com/jkmhhh/KoMA_Code), which
+build on [DiLu](https://github.com/PJLab-ADG/DiLu) and [highway-env](https://github.com/Farama-Foundation/HighwayEnv);
+please cite them as well when you use the simulator. The replayed traffic comes from the
 [NGSIM](https://data.transportation.gov/Automobiles/Next-Generation-Simulation-NGSIM-Vehicle-Trajector/8ect-6jqj)
 trajectories of the U.S. Department of Transportation, and the replay follows
 [Driving-IRL-NGSIM](https://github.com/MCZhi/Driving-IRL-NGSIM). The world model starts from
@@ -151,3 +461,9 @@ trajectories of the U.S. Department of Transportation, and the replay follows
 
 The figures use icons from [Flaticon](https://www.flaticon.com) by Prosymbols Premium, Freepik, Good Ware,
 sonnycandra and MetamorphLab, and the Qwen logo from [LobeHub Icons](https://github.com/lobehub/lobe-icons).
+
+## License
+
+The code and the world-model checkpoint are released under the [Apache License 2.0](LICENSE). The checkpoint holds
+LoRA weights and prediction heads for Qwen2.5-0.5B, which is released under the Apache License 2.0 as well. KoMA's
+simulator is not part of this repository.

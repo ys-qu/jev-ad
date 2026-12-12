@@ -1,0 +1,10 @@
+# World-model environment (Python 3.8 was used; GPU): training and the inference server of the world model.
+#   conda create -n jevad-wm python=3.8 && conda activate jevad-wm && pip install -r requirements-wm.txt
+# The base model Qwen/Qwen2.5-0.5B is downloaded from Hugging Face at the first run.
+torch==2.4.0
+transformers==4.46.1
+peft==0.12.0
+accelerate==1.0.1
+tokenizers==0.20.3
+safetensors==0.4.5
+numpy==1.24.4

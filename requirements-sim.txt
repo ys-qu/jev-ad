@@ -1,0 +1,14 @@
+# Simulator environment (Python 3.9): closed-loop runs and the data collection of the world model.
+#   conda create -n jevad-sim python=3.9 && conda activate jevad-sim && pip install -r requirements-sim.txt
+# highway-env is not installed from PyPI: the runs use the copy in KoMA's repository (README, Installation).
+gymnasium==0.28.1
+pygame==2.6.1
+numpy==1.24.3
+pandas==1.5.3
+scipy==1.13.1
+matplotlib==3.7.1
+pillow==10.4.0
+requests==2.32.4
+PyYAML==6.0
+imageio==2.37.0
+imageio-ffmpeg==0.6.0

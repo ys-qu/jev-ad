@@ -1,0 +1,5 @@
+# Copy this file to config.yaml and fill in your Jev key. config.yaml is ignored by git.
+#
+# Jev (TypeSafe) API key: needed by every run in which Jev decides or grounds commands.
+# It can also be given as the environment variable TYPESAFE_API_KEY or in a file jev_key.txt.
+TYPESAFE_API_KEY: ''
